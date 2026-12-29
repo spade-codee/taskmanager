@@ -5,42 +5,63 @@ const messageSpan = document.querySelector(".message span");
 const searchForm = document.querySelector(".search");
 
 
-function updateMessage(){
-    const textLength = tasks.children.length;
-    messageSpan.textContent = `You have ${textLength} pending tasks.`;
+let pending = loadTasks();
+
+function loadTasks() {
+    try {
+        const saved = JSON.parse(localStorage.getItem("tasks"));
+        if (Array.isArray(saved)) return saved.filter(task => typeof task === "string");
+    } catch {
+        // Unreadable data: start again with the example task.
+    }
+    return ["Add a new task"];
 }
-updateMessage();
+
+function render() {
+    // textContent shows a task containing HTML as text, so it never runs.
+    tasks.replaceChildren(...pending.map((task, index) => {
+        const item = document.createElement("li");
+        item.dataset.index = index;
+        const label = document.createElement("span");
+        label.textContent = task;
+        const remove = document.createElement("i");
+        remove.className = "bi bi-trash-fill delete";
+        item.append(label, remove);
+        return item;
+    }));
+    const count = pending.length;
+    messageSpan.textContent = `You have ${count} pending ${count === 1 ? "task" : "tasks"}.`;
+    filterTask(searchForm.task.value.trim().toLowerCase());
+}
+
+function save() {
+    localStorage.setItem("tasks", JSON.stringify(pending));
+    render();
+}
 
 
 addForm.addEventListener("submit", event => {
     event.preventDefault();
-    const value = addForm.task.value.trim()
-
-    if(value.length){
-        tasks.innerHTML += `<li>
-                                <span>${value}</span>
-                                <i class="bi bi-trash-fill delete"></i>
-                            </li>`;
+    const value = addForm.task.value.trim();
+    if (value) {
+        pending.push(value);
         addForm.reset();
-        updateMessage();
+        save();
     }
 });
 
 
 tasks.addEventListener("click", event => {
-    if(event.target.classList.contains("delete")){
-        event.target.parentElement.remove();
-        updateMessage();
+    if (event.target.classList.contains("delete")) {
+        pending.splice(Number(event.target.closest("li").dataset.index), 1);
+        save();
     }
 });
 
 
-clearAll.addEventListener("click", event => {
-    const taskItems = tasks.querySelectorAll("li");
-    taskItems.forEach(item => {
-        item.remove();
-    });
-    updateMessage();
+clearAll.addEventListener("click", () => {
+    pending = [];
+    save();
 });
 
 function filterTask(term){
@@ -63,7 +84,10 @@ function filterTask(term){
 }
 
 
-searchForm.addEventListener("keyup", event => {
+// Enter would otherwise submit the form and reload the page.
+searchForm.addEventListener("submit", event => event.preventDefault());
+
+searchForm.addEventListener("input", event => {
     const term = searchForm.task.value.trim().toLowerCase();
     filterTask(term);
 });
@@ -76,3 +100,5 @@ searchForm.addEventListener("click", event => {
         filterTask(term);
     }
 })
+
+render();
